@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nitro Dodge - 3 Lanes</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #222;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 4px solid #444;
+            background-color: #333;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        .ui {
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        #high-score { color: #ffeb3b; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">
+        <h1>Nitro Dodge</h1>
+        <div>Pontos: <span id="score">0</span> | Recorde: <span id="high-score">0</span></div>
+        <small>Use as setas ← → ou A D para desviar</small>
+    </div>
+
+    <canvas id="gameCanvas" width="300" height="500"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const highScoreElement = document.getElementById('high-score');
+
+        // Configurações do Jogo
+        const laneWidth = canvas.width / 3;
+        let score = 0;
+        let highScore = localStorage.getItem('highScore') || 0;
+        highScoreElement.innerText = highScore;
+
+        let gameActive = true;
+        let gameSpeed = 5;
+
+        // Jogador
+        const player = {
+            lane: 1, // 0: Esquerda, 1: Centro, 2: Direita
+            width: 50,
+            height: 80,
+            color: '#00f2ff' // Estilo neon
+        };
+
+        // Obstáculos
+        const obstacles = [];
+        const obstacleFrequency = 60; // Frames entre cada obstáculo
+        let frameCounter = 0;
+
+        function drawPlayer() {
+            const x = (player.lane * laneWidth) + (laneWidth / 2) - (player.width / 2);
+            const y = canvas.height - player.height - 20;
+            
+            // Corpo do Carro
+            ctx.fillStyle = player.color;
+            ctx.fillRect(x, y, player.width, player.height);
+            
+            // Detalhes (Faróis)
+            ctx.fillStyle = 'white';
+            ctx.fillRect(x + 5, y, 10, 5);
+            ctx.fillRect(x + player.width - 15, y, 10, 5);
+        }
+
+        function createObstacle() {
+            const lane = Math.floor(Math.random() * 3);
+            obstacles.push({
+                lane: lane,
+                y: -100,
+                width: 60,
+                height: 60,
+                color: '#ff4444'
+            });
+        }
+
+        function drawObstacles() {
+            obstacles.forEach((obs, index) => {
+                obs.y += gameSpeed;
+                const x = (obs.lane * laneWidth) + (laneWidth / 2) - (obs.width / 2);
+                
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(x, obs.y, obs.width, obs.height);
+
+                // Colisão
+                if (obs.y + obs.height > canvas.height - player.height - 20 &&
+                    obs.y < canvas.height - 20 &&
+                    obs.lane === player.lane) {
+                    gameOver();
+                }
+
+                // Remove obstáculos que saíram da tela e soma pontos
+                if (obs.y > canvas.height) {
+                    obstacles.splice(index, 1);
+                    score++;
+                    scoreElement.innerText = score;
+                    if(score % 5 === 0) gameSpeed += 0.2; // Dificuldade aumenta
+                }
+            });
+        }
+
+        function drawRoad() {
+            ctx.strokeStyle = '#555';
+            ctx.setLineDash([20, 20]);
+            ctx.beginPath();
+            ctx.moveTo(laneWidth, 0);
+            ctx.lineTo(laneWidth, canvas.height);
+            ctx.moveTo(laneWidth * 2, 0);
+            ctx.lineTo(laneWidth * 2, canvas.height);
+            ctx.stroke();
+        }
+
+        function gameOver() {
+            gameActive = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('highScore', highScore);
+                highScoreElement.innerText = highScore;
+            }
+            alert(`Fim de Jogo! Pontuação: ${score}\nClique em OK para reiniciar.`);
+            document.location.reload();
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawRoad();
+            drawPlayer();
+            drawObstacles();
+
+            frameCounter++;
+            if (frameCounter % Math.max(20, (obstacleFrequency - Math.floor(gameSpeed * 2))) === 0) {
+                createObstacle();
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        // Controles
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                if (player.lane > 0) player.lane--;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                if (player.lane < 2) player.lane++;
+            }
+        });
+
+        update();
+    </script>
+</body>
+</html>
